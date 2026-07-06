@@ -43,6 +43,11 @@ const G = {
       this.setState('edit');
       return;
     }
+    if (HeadEditor.active) { // photo crop modal owns the keyboard
+      if (e.code === 'Escape') HeadEditor.close();
+      if (e.code === 'Enter') HeadEditor.apply();
+      return;
+    }
     if (e.code === 'KeyC' && this.state !== 'title') { this.toggleCalib(); return; }
     if (e.code === 'Escape') {
       if (Calib.active) { this.toggleCalib(); return; }

@@ -59,6 +59,28 @@
     padding: 4px 9px; font-size: 13px; cursor: pointer; font-family: inherit;
   }
   #props button:hover { background: rgba(60, 220, 255, 0.2); }
+  #headEdit {
+    position: fixed; inset: 0; z-index: 40; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.65);
+  }
+  #headEdit .panel {
+    display: flex; flex-direction: column; gap: 10px; align-items: center;
+    background: rgba(10, 18, 26, 0.97); border: 1px solid rgba(60, 220, 255, 0.35);
+    border-radius: 12px; padding: 14px 16px; color: #9fb3c8; font-size: 13px;
+  }
+  #headEdit .title { color: #3cdcff; font-weight: 600; letter-spacing: 0.04em; }
+  #hePrev { border-radius: 8px; background: #05090d; cursor: grab; touch-action: none; }
+  #headEdit label { display: flex; align-items: center; gap: 6px; }
+  #headEdit input[type=range] { width: 170px; accent-color: #27e6ff; }
+  #headEdit .row { display: flex; gap: 8px; }
+  #headEdit button {
+    background: rgba(60, 220, 255, 0.08); color: #cfe9f5;
+    border: 1px solid rgba(60, 220, 255, 0.3); border-radius: 6px;
+    padding: 5px 12px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  #headEdit button:hover { background: rgba(60, 220, 255, 0.2); }
+  #headEdit button.accent { background: #27e6ff; color: #04222c; border-color: #27e6ff; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -110,6 +132,22 @@
     </label>
     <button id="pDup" title="Copy this shape (Ctrl+D)">⧉ Duplicate</button>
     <button id="pDel" title="Delete this shape (Del)">✕ Delete</button>
+  </div>
+
+  <div id="headEdit">
+    <div class="panel">
+      <span class="title">Position the face</span>
+      <canvas id="hePrev" width="260" height="260"></canvas>
+      <label>zoom <input type="range" id="heZoom" min="0" max="100" step="1" value="0"></label>
+      <div class="row">
+        <button id="heRotL" title="Rotate left">⟲ 90°</button>
+        <button id="heRotR" title="Rotate right">⟳ 90°</button>
+      </div>
+      <div class="row">
+        <button id="heCancel">Cancel</button>
+        <button id="heUse" class="accent">Use photo</button>
+      </div>
+    </div>
   </div>
 
   <div id="hint"></div>

@@ -62,6 +62,7 @@ const Editor = {
     });
     // per-player head photos
     Heads.load();
+    HeadEditor.init();
     const headFile = document.getElementById('headFile');
     let headIdx = 0;
     [0, 1].forEach(i => {
@@ -137,7 +138,7 @@ const Editor = {
     window.addEventListener('dblclick', e => this.insertVertex(e));
     // right-click a selected polygon's corner to remove it
     window.addEventListener('contextmenu', e => {
-      if (G.state !== 'edit' || Calib.active) return;
+      if (G.state !== 'edit' || Calib.active || HeadEditor.active) return;
       if (e.target.closest && (e.target.closest('#toolbar') || e.target.closest('#props'))) return;
       if (this.polyDraft) { e.preventDefault(); this.popDraftPoint(); return; }
       if (this.removeVertex(e)) e.preventDefault();
@@ -177,7 +178,7 @@ const Editor = {
 
   insertVertex(e) {
     const s = this.selected;
-    if (G.state !== 'edit' || Calib.active || !s || s.t !== 'p') return;
+    if (G.state !== 'edit' || Calib.active || HeadEditor.active || !s || s.t !== 'p') return;
     if (e.target.closest && (e.target.closest('#toolbar') || e.target.closest('#props'))) return;
     const p = this.world(e);
     if (this.vertexAt(s, p.x, p.y) >= 0) return;
@@ -284,7 +285,7 @@ const Editor = {
   world(e) { return Calib.worldFromClient(e.clientX, e.clientY); },
 
   onDown(e) {
-    if (G.state !== 'edit' || Calib.active) return;
+    if (G.state !== 'edit' || Calib.active || HeadEditor.active) return;
     if (e.target.closest && (e.target.closest('#toolbar') || e.target.closest('#props'))) return;
     const p = this.world(e);
     const shapes = ArenaStore.current.shapes;

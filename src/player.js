@@ -159,7 +159,7 @@ class Player {
     ctx.shadowBlur = 14;
 
     const neck = -r * 0.55, hip = r * 0.35;
-    const headR = r * 0.9, headY = neck - headR * 0.85; // bobblehead-big on purpose
+    const headR = r * 1.15, headY = neck - headR * 0.8; // bobblehead-big on purpose
 
     // legs + torso
     const sw = this.onGround ? Math.sin(this.phase) * 0.9 : 0.5;
