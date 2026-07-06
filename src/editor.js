@@ -58,6 +58,23 @@ const Editor = {
       ArenaStore.save();
       document.getElementById('scaleVal').textContent = Number(ArenaStore.current.playerScale).toFixed(2) + 'x';
     });
+    // per-player head photos
+    Heads.load();
+    const headFile = document.getElementById('headFile');
+    let headIdx = 0;
+    [0, 1].forEach(i => {
+      const btn = document.getElementById('head' + (i + 1));
+      btn.addEventListener('click', () => { headIdx = i; headFile.click(); });
+      btn.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        Heads.clear(i);
+        this.syncHeadButtons();
+      });
+    });
+    headFile.addEventListener('change', e => {
+      if (e.target.files[0]) Heads.fromFile(headIdx, e.target.files[0], () => this.syncHeadButtons());
+      e.target.value = '';
+    });
     document.getElementById('showGeo').addEventListener('change', e => {
       ArenaStore.current.showGeo = e.target.checked;
       ArenaStore.save();
@@ -161,7 +178,17 @@ const Editor = {
     if (document.activeElement !== kindEl) kindEl.value = s.k || 'solid';
   },
 
+  syncHeadButtons() {
+    [0, 1].forEach(i => {
+      const btn = document.getElementById('head' + (i + 1));
+      const url = Heads.urls[i];
+      btn.innerHTML = url ? `<img src="${url}" alt=""> P${i + 1}` : `🙂 P${i + 1}`;
+      btn.classList.toggle('on', !!url);
+    });
+  },
+
   syncUI() {
+    this.syncHeadButtons();
     document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === this.tool));
     document.getElementById('scale').value = ArenaStore.current.playerScale;
     document.getElementById('scaleVal').textContent = Number(ArenaStore.current.playerScale).toFixed(2) + 'x';

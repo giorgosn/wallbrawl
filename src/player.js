@@ -159,7 +159,7 @@ class Player {
     ctx.shadowBlur = 14;
 
     const neck = -r * 0.55, hip = r * 0.35;
-    const headR = r * 0.42, headY = neck - headR * 0.9;
+    const headR = r * 0.9, headY = neck - headR * 0.85; // bobblehead-big on purpose
 
     // legs + torso
     const sw = this.onGround ? Math.sin(this.phase) * 0.9 : 0.5;
@@ -169,15 +169,27 @@ class Player {
     ctx.moveTo(0, hip); ctx.lineTo(0, neck);
     ctx.stroke();
 
-    // head + eye
-    ctx.beginPath(); ctx.arc(0, headY, headR, 0, TAU); ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(this.facing * headR * 0.4, headY - headR * 0.15, Math.max(1.2, headR * 0.14), 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = col;
-    ctx.shadowBlur = 14;
+    // head: uploaded photo (circle-cropped, flips with facing) or drawn circle + eye
+    const headImg = Heads.imgs[this.idx];
+    if (headImg) {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.arc(0, headY, headR, 0, TAU); ctx.clip();
+      ctx.scale(this.facing, 1);
+      ctx.drawImage(headImg, -headR, headY - headR, headR * 2, headR * 2);
+      if (this.hurtT > 0) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-headR, headY - headR, headR * 2, headR * 2); }
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(0, headY, headR, 0, TAU); ctx.stroke(); // team-color ring
+    } else {
+      ctx.beginPath(); ctx.arc(0, headY, headR, 0, TAU); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(this.facing * headR * 0.4, headY - headR * 0.15, Math.max(1.2, headR * 0.14), 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = col;
+      ctx.shadowBlur = 14;
+    }
 
     // arms
     const aim = Math.atan2(this.aimy, this.aimx);

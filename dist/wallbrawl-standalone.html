@@ -35,6 +35,7 @@
   #toolbar label { display: flex; align-items: center; gap: 4px; }
   #toolbar input[type=range] { width: 90px; accent-color: #27e6ff; }
   #toolbar input[type=checkbox] { accent-color: #27e6ff; }
+  #toolbar .headbtn img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; vertical-align: -4px; margin-right: 3px; }
   #hint {
     position: fixed; bottom: 8px; left: 0; width: 100%; text-align: center;
     color: #3d4f5f; font-size: 13px; z-index: 20; pointer-events: none;
@@ -76,6 +77,8 @@
     <button data-tool="erase" title="Click shapes to delete them">✕ Erase</button>
     <div class="sep"></div>
     <label title="Stick figure size">size <input type="range" id="scale" min="0.4" max="2" step="0.05" value="1"><span id="scaleVal">1.00x</span></label>
+    <button id="head1" class="headbtn" title="Upload a photo for Player 1's head (right-click to remove)">🙂 P1</button>
+    <button id="head2" class="headbtn" title="Upload a photo for Player 2's head (right-click to remove)">🙂 P2</button>
     <label title="Show level geometry as a faint ghost during play"><input type="checkbox" id="showGeo" checked> ghost</label>
     <div class="sep"></div>
     <button id="btnDemo" title="Load the demo arena">Demo</button>
@@ -110,6 +113,7 @@
 
   <div id="hint"></div>
   <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+  <input type="file" id="headFile" accept="image/*" style="display:none">
 
   <script>
 'use strict';
@@ -458,6 +462,62 @@ class ParticleSystem {
 </script>
   <script>
 'use strict';
+// Custom head photos: per-player uploaded images, circle-cropped onto the stick figure.
+// Stored in localStorage as small square data URLs, separate from the arena.
+
+const Heads = {
+  KEY: 'wallbrawl_heads',
+  SIZE: 192, // stored resolution (square px) — keeps localStorage small
+  urls: [null, null],
+  imgs: [null, null],
+
+  load() {
+    try {
+      const raw = localStorage.getItem(this.KEY);
+      if (raw) JSON.parse(raw).forEach((u, i) => { if (u && i < 2) this.set(i, u, true); });
+    } catch (e) {}
+  },
+  save() {
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.urls)); } catch (e) {}
+  },
+  set(idx, dataUrl, skipSave) {
+    const img = new Image();
+    img.onload = () => { this.imgs[idx] = img; };
+    img.src = dataUrl;
+    this.urls[idx] = dataUrl;
+    if (!skipSave) this.save();
+  },
+  clear(idx) {
+    this.urls[idx] = null;
+    this.imgs[idx] = null;
+    this.save();
+  },
+  // Read a photo, center-crop to a square, downscale, store.
+  fromFile(idx, file, onDone) {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const c = document.createElement('canvas');
+        c.width = c.height = this.SIZE;
+        c.getContext('2d').drawImage(img,
+          (img.width - side) / 2, (img.height - side) / 2, side, side,
+          0, 0, this.SIZE, this.SIZE);
+        const keepAlpha = file.type === 'image/png' || file.type === 'image/webp';
+        this.set(idx, keepAlpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85));
+        if (onDone) onDone();
+      };
+      img.onerror = () => G.flashHint('Could not read that image');
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  },
+};
+
+</script>
+  <script>
+'use strict';
 // The stick figure: movement feel, combat, and procedural drawing.
 
 const PLAYER_COLORS = ['#27e6ff', '#ff5db1'];
@@ -618,7 +678,7 @@ class Player {
     ctx.shadowBlur = 14;
 
     const neck = -r * 0.55, hip = r * 0.35;
-    const headR = r * 0.42, headY = neck - headR * 0.9;
+    const headR = r * 0.9, headY = neck - headR * 0.85; // bobblehead-big on purpose
 
     // legs + torso
     const sw = this.onGround ? Math.sin(this.phase) * 0.9 : 0.5;
@@ -628,15 +688,27 @@ class Player {
     ctx.moveTo(0, hip); ctx.lineTo(0, neck);
     ctx.stroke();
 
-    // head + eye
-    ctx.beginPath(); ctx.arc(0, headY, headR, 0, TAU); ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(this.facing * headR * 0.4, headY - headR * 0.15, Math.max(1.2, headR * 0.14), 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = col;
-    ctx.shadowBlur = 14;
+    // head: uploaded photo (circle-cropped, flips with facing) or drawn circle + eye
+    const headImg = Heads.imgs[this.idx];
+    if (headImg) {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.arc(0, headY, headR, 0, TAU); ctx.clip();
+      ctx.scale(this.facing, 1);
+      ctx.drawImage(headImg, -headR, headY - headR, headR * 2, headR * 2);
+      if (this.hurtT > 0) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-headR, headY - headR, headR * 2, headR * 2); }
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(0, headY, headR, 0, TAU); ctx.stroke(); // team-color ring
+    } else {
+      ctx.beginPath(); ctx.arc(0, headY, headR, 0, TAU); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(this.facing * headR * 0.4, headY - headR * 0.15, Math.max(1.2, headR * 0.14), 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = col;
+      ctx.shadowBlur = 14;
+    }
 
     // arms
     const aim = Math.atan2(this.aimy, this.aimx);
@@ -981,6 +1053,23 @@ const Editor = {
       ArenaStore.save();
       document.getElementById('scaleVal').textContent = Number(ArenaStore.current.playerScale).toFixed(2) + 'x';
     });
+    // per-player head photos
+    Heads.load();
+    const headFile = document.getElementById('headFile');
+    let headIdx = 0;
+    [0, 1].forEach(i => {
+      const btn = document.getElementById('head' + (i + 1));
+      btn.addEventListener('click', () => { headIdx = i; headFile.click(); });
+      btn.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        Heads.clear(i);
+        this.syncHeadButtons();
+      });
+    });
+    headFile.addEventListener('change', e => {
+      if (e.target.files[0]) Heads.fromFile(headIdx, e.target.files[0], () => this.syncHeadButtons());
+      e.target.value = '';
+    });
     document.getElementById('showGeo').addEventListener('change', e => {
       ArenaStore.current.showGeo = e.target.checked;
       ArenaStore.save();
@@ -1084,7 +1173,17 @@ const Editor = {
     if (document.activeElement !== kindEl) kindEl.value = s.k || 'solid';
   },
 
+  syncHeadButtons() {
+    [0, 1].forEach(i => {
+      const btn = document.getElementById('head' + (i + 1));
+      const url = Heads.urls[i];
+      btn.innerHTML = url ? `<img src="${url}" alt=""> P${i + 1}` : `🙂 P${i + 1}`;
+      btn.classList.toggle('on', !!url);
+    });
+  },
+
   syncUI() {
+    this.syncHeadButtons();
     document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === this.tool));
     document.getElementById('scale').value = ArenaStore.current.playerScale;
     document.getElementById('scaleVal').textContent = Number(ArenaStore.current.playerScale).toFixed(2) + 'x';
