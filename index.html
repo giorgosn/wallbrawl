@@ -39,6 +39,25 @@
     position: fixed; bottom: 8px; left: 0; width: 100%; text-align: center;
     color: #3d4f5f; font-size: 13px; z-index: 20; pointer-events: none;
   }
+  #props {
+    position: fixed; top: 12px; right: 12px; z-index: 20;
+    display: none; flex-direction: column; gap: 6px; width: 160px;
+    background: rgba(10, 18, 26, 0.88); border: 1px solid rgba(60, 220, 255, 0.25);
+    border-radius: 10px; padding: 10px 12px; color: #9fb3c8; font-size: 13px;
+  }
+  #props .title { color: #3cdcff; font-weight: 600; letter-spacing: 0.04em; }
+  #props label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  #props input, #props select {
+    width: 88px; background: #0d1720; color: #cfe9f5;
+    border: 1px solid rgba(60, 220, 255, 0.3); border-radius: 5px;
+    padding: 3px 6px; font-size: 13px; font-family: inherit;
+  }
+  #props button {
+    background: rgba(60, 220, 255, 0.08); color: #cfe9f5;
+    border: 1px solid rgba(60, 220, 255, 0.3); border-radius: 6px;
+    padding: 4px 9px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  #props button:hover { background: rgba(60, 220, 255, 0.2); }
 </style>
 </head>
 <body>
@@ -68,6 +87,25 @@
     <button id="btnCalibReset" title="Reset the corner-pin to a centered rectangle">Reset pin</button>
     <button id="btnFull" title="Fullscreen">⤢ Full</button>
     <button id="btnPlay" class="accent" title="Start the match (Enter)">▶ Fight</button>
+  </div>
+
+  <div id="props">
+    <span class="title" id="propTitle">Box</span>
+    <label>x <input type="number" id="pX" step="1"></label>
+    <label>y <input type="number" id="pY" step="1"></label>
+    <label class="boxonly">width <input type="number" id="pW" step="1" min="4"></label>
+    <label class="boxonly">height <input type="number" id="pH" step="1" min="4"></label>
+    <label class="boxonly">angle° <input type="number" id="pA" step="1"></label>
+    <label class="circonly">radius <input type="number" id="pR" step="1" min="4"></label>
+    <label>type
+      <select id="pKind">
+        <option value="solid">platform</option>
+        <option value="deadly">deadly</option>
+        <option value="bouncy">bouncy</option>
+      </select>
+    </label>
+    <button id="pDup" title="Copy this shape (Ctrl+D)">⧉ Duplicate</button>
+    <button id="pDel" title="Delete this shape (Del)">✕ Delete</button>
   </div>
 
   <div id="hint"></div>

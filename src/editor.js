@@ -21,6 +21,7 @@ const Editor = {
     this.selected = null;
     this.drag = null;
     ArenaStore.save();
+    this.updateProps();
   },
 
   init() {
@@ -79,10 +80,85 @@ const Editor = {
         if (p && p.catch) p.catch(blocked);
       } catch (e) { blocked(); }
     });
-    window.addEventListener('pointerdown', e => this.onDown(e));
+    // properties panel
+    const bindProp = (id, apply) => {
+      const el = document.getElementById(id);
+      el.addEventListener('focus', () => this.snapshot());
+      el.addEventListener('input', () => {
+        const s = this.selected;
+        if (!s) return;
+        const v = parseFloat(el.value);
+        if (!isNaN(v)) { apply(s, v); ArenaStore.save(); }
+      });
+    };
+    bindProp('pX', (s, v) => { s.x = v; });
+    bindProp('pY', (s, v) => { s.y = v; });
+    bindProp('pW', (s, v) => { if (s.t === 'b') s.w = Math.max(4, v); });
+    bindProp('pH', (s, v) => { if (s.t === 'b') s.h = Math.max(4, v); });
+    bindProp('pA', (s, v) => { if (s.t === 'b') s.a = v * Math.PI / 180; });
+    bindProp('pR', (s, v) => { if (s.t === 'c') s.r = Math.max(4, v); });
+    document.getElementById('pKind').addEventListener('change', e => {
+      const s = this.selected;
+      if (!s) return;
+      this.snapshot();
+      if (e.target.value === 'solid') delete s.k;
+      else s.k = e.target.value;
+      ArenaStore.save();
+    });
+    document.getElementById('pDup').addEventListener('click', () => this.duplicate());
+    document.getElementById('pDel').addEventListener('click', () => this.deleteSelected());
+    document.querySelectorAll('#props button').forEach(btn => {
+      btn.addEventListener('pointerdown', e => e.preventDefault());
+    });
+
+    window.addEventListener('pointerdown', e => { this.onDown(e); this.updateProps(); });
     window.addEventListener('pointermove', e => this.onMove(e));
     window.addEventListener('pointerup', () => { this.drag = null; });
     this.syncUI();
+  },
+
+  deleteSelected() {
+    const s = this.selected;
+    if (!s) return;
+    this.snapshot();
+    const i = ArenaStore.current.shapes.indexOf(s);
+    if (i >= 0) ArenaStore.current.shapes.splice(i, 1);
+    this.selected = null;
+    ArenaStore.save();
+    this.updateProps();
+  },
+
+  duplicate() {
+    const s = this.selected;
+    if (!s) return;
+    this.snapshot();
+    const c = JSON.parse(JSON.stringify(s));
+    c.x = clamp(c.x + 24, 0, W);
+    c.y = clamp(c.y + 24, 0, H);
+    ArenaStore.current.shapes.push(c);
+    this.selected = c;
+    ArenaStore.save();
+    this.updateProps();
+  },
+
+  updateProps() {
+    const panel = document.getElementById('props');
+    const s = this.selected;
+    if (G.state !== 'edit' || !s) { panel.style.display = 'none'; return; }
+    panel.style.display = 'flex';
+    document.getElementById('propTitle').textContent = s.t === 'c' ? 'Circle' : (s.h <= 12 ? 'Wall' : 'Box');
+    document.querySelectorAll('#props .boxonly').forEach(el => { el.style.display = s.t === 'b' ? 'flex' : 'none'; });
+    document.querySelectorAll('#props .circonly').forEach(el => { el.style.display = s.t === 'c' ? 'flex' : 'none'; });
+    const set = (id, v) => {
+      const el = document.getElementById(id);
+      if (document.activeElement !== el) el.value = Math.round(v * 10) / 10;
+    };
+    set('pX', s.x);
+    set('pY', s.y);
+    if (s.t === 'b') { set('pW', s.w); set('pH', s.h); set('pA', (s.a || 0) * 180 / Math.PI); }
+    else set('pR', s.r);
+    const kindEl = document.getElementById('pKind');
+    if (document.activeElement !== kindEl) kindEl.value = s.k || 'solid';
   },
 
   syncUI() {
@@ -96,13 +172,14 @@ const Editor = {
     this.tool = t;
     this.selected = null;
     this.syncUI();
+    this.updateProps();
   },
 
   world(e) { return Calib.worldFromClient(e.clientX, e.clientY); },
 
   onDown(e) {
     if (G.state !== 'edit' || Calib.active) return;
-    if (e.target.closest('#toolbar')) return;
+    if (e.target.closest && (e.target.closest('#toolbar') || e.target.closest('#props'))) return;
     const p = this.world(e);
     const shapes = ArenaStore.current.shapes;
 
@@ -192,25 +269,37 @@ const Editor = {
       }
     }
     ArenaStore.save();
+    this.updateProps();
   },
 
   key(e) {
     if (G.state !== 'edit' || Calib.active) return;
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { this.undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
+      if (e.preventDefault) e.preventDefault(); // don't bookmark
+      this.duplicate();
+      return;
+    }
     const tools = { KeyV: 'select', KeyB: 'box', KeyO: 'circle', KeyW: 'wall', KeyX: 'erase', Digit1: 'spawn1', Digit2: 'spawn2' };
     if (!e.ctrlKey && !e.metaKey && tools[e.code]) { this.setTool(tools[e.code]); return; }
     const s = this.selected;
     if (!s) return;
-    if (e.code === 'Delete' || e.code === 'Backspace') {
-      this.snapshot();
-      const i = ArenaStore.current.shapes.indexOf(s);
-      if (i >= 0) ArenaStore.current.shapes.splice(i, 1);
-      this.selected = null;
+    if (e.code === 'Delete' || e.code === 'Backspace') { this.deleteSelected(); return; }
+    const nudge = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
+    if (nudge) {
+      if (performance.now() - (this._nudgeT || 0) > 600) this.snapshot(); // one undo step per nudge burst
+      this._nudgeT = performance.now();
+      const step = e.shiftKey ? 10 : 1;
+      s.x += nudge[0] * step;
+      s.y += nudge[1] * step;
       ArenaStore.save();
+      this.updateProps();
+      return;
     }
     if (s.t === 'b' && (e.code === 'KeyQ' || e.code === 'KeyE')) {
       s.a = (s.a || 0) + (e.code === 'KeyE' ? 1 : -1) * Math.PI / 60;
       ArenaStore.save();
+      this.updateProps();
     }
   },
 
@@ -253,21 +342,28 @@ const Editor = {
   },
 };
 
-function drawShape(ctx, s, alpha, selected) {
+const KIND_COLORS = { solid: '#3cdcff', deadly: '#ff5050', bouncy: '#6dff8a' };
+
+function drawShape(ctx, s, alpha, selected, glow) {
+  const col = KIND_COLORS[s.k || 'solid'];
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = selected ? '#ffffff' : '#3cdcff';
-  ctx.fillStyle = 'rgba(60,220,255,0.10)';
+  ctx.strokeStyle = selected ? '#ffffff' : col;
+  ctx.fillStyle = col;
   ctx.lineWidth = 2;
+  if (glow) { ctx.shadowColor = col; ctx.shadowBlur = 12; }
   if (s.t === 'c') {
     ctx.beginPath();
     ctx.arc(s.x, s.y, s.r, 0, TAU);
+    ctx.globalAlpha = alpha * 0.14;
     ctx.fill();
+    ctx.globalAlpha = alpha;
     ctx.stroke();
   } else {
     ctx.translate(s.x, s.y);
     ctx.rotate(s.a || 0);
+    ctx.globalAlpha = alpha * 0.14;
     ctx.fillRect(-s.w / 2, -s.h / 2, s.w, s.h);
+    ctx.globalAlpha = alpha;
     ctx.strokeRect(-s.w / 2, -s.h / 2, s.w, s.h);
   }
   ctx.restore();

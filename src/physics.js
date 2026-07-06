@@ -38,7 +38,9 @@ function pointInShape(x, y, s, pad = 0) {
 }
 
 // Pushes body {x,y,r,vx,vy} out of all shapes. Returns true if standing on ground.
-function resolveBody(b, shapes) {
+// Bouncy shapes (s.k === 'bouncy') reflect velocity instead of absorbing it.
+// onHit(shape, hit, vn) fires per contact so callers can react (e.g. deadly shapes).
+function resolveBody(b, shapes, onHit) {
   let ground = false;
   for (const s of shapes) {
     const hit = collideCircleShape(b.x, b.y, b.r, s);
@@ -46,8 +48,13 @@ function resolveBody(b, shapes) {
     b.x += hit.nx * hit.depth;
     b.y += hit.ny * hit.depth;
     const vn = b.vx * hit.nx + b.vy * hit.ny;
-    if (vn < 0) { b.vx -= vn * hit.nx; b.vy -= vn * hit.ny; }
-    if (hit.ny < -0.55) ground = true;
+    if (vn < 0) {
+      const e = s.k === 'bouncy' ? 0.85 : 0;
+      b.vx -= (1 + e) * vn * hit.nx;
+      b.vy -= (1 + e) * vn * hit.ny;
+    }
+    if (hit.ny < -0.55 && (s.k !== 'bouncy' || Math.abs(vn) < 60)) ground = true;
+    if (onHit) onHit(s, hit, vn);
   }
   return ground;
 }

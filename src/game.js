@@ -33,6 +33,8 @@ const G = {
   },
 
   onKey(e) {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return; // typing in a field
     if (e.code === 'KeyM') {
       Sound.muted = !Sound.muted;
       this.flashHint(Sound.muted ? 'Sound muted' : 'Sound on');
@@ -57,7 +59,7 @@ const G = {
 
   hintFor(state) {
     return state === 'edit'
-      ? 'Tools V/B/O/W/X · 1/2 place spawns · drag ①② to move them · Ctrl+Z undo · Del remove · Q/E rotate · Enter or ▶ fight · C calibrate'
+      ? 'Tools V/B/O/W/X · arrows nudge · Ctrl+Z undo · Ctrl+D duplicate · Del remove · Q/E rotate · Enter or ▶ fight · C calibrate'
       : state === 'play'
         ? 'Esc editor · S/↓ aim down · G geometry ghost · M mute'
         : '';
@@ -77,6 +79,7 @@ const G = {
     document.getElementById('toolbar').style.display = s === 'edit' ? 'flex' : 'none';
     document.getElementById('hint').textContent = this.hintFor(s);
     if (s === 'edit') Editor.syncUI();
+    Editor.updateProps();
   },
 
   toggleCalib() {
@@ -203,9 +206,14 @@ const G = {
     if (this.shake > 0) ctx.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
     if (this.state === 'title') { this.renderTitle(ctx); return; }
     if (this.state === 'edit') { Editor.draw(ctx); return; }
-    // play
-    if (ArenaStore.current.showGeo) {
-      for (const s of ArenaStore.current.shapes) drawShape(ctx, s, 0.16, false);
+    // play: solid shapes are the invisible wall-matching geometry (ghost optional);
+    // deadly/bouncy shapes are game elements and always projected
+    for (const s of ArenaStore.current.shapes) {
+      if ((s.k || 'solid') === 'solid') {
+        if (ArenaStore.current.showGeo) drawShape(ctx, s, 0.16, false);
+      } else {
+        drawShape(ctx, s, 0.9, false, true);
+      }
     }
     Weapons.draw(ctx);
     for (const p of this.players) p.draw(ctx);

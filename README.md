@@ -53,8 +53,24 @@ Last stick standing scores; first to 5 wins the wall.
 
 Editor keys: `V` select · `B` box · `O` circle · `W` wall · `X` erase ·
 `1`/`2` spawn tools (spawn markers are also draggable with select) ·
-`Ctrl+Z` undo · `Del` delete selected · `Q`/`E` rotate ·
+arrows nudge selected 1px (`Shift` = 10px) · `Ctrl+Z` undo · `Ctrl+D` duplicate ·
+`Del` delete selected · `Q`/`E` rotate ·
 `Enter` start match · `Esc` back to editor · `C` calibration · `M` mute.
+
+## Configuring shapes
+
+Selecting a shape opens a properties panel (top right) with exact numbers —
+x, y, width, height, angle, radius — so you can match a measured wall layout
+precisely, plus a **type** setting:
+
+| Type     | Color | Behavior                                             |
+|----------|-------|------------------------------------------------------|
+| platform | cyan  | Solid geometry matching your wall; invisible in play (unless ghost is on) |
+| deadly   | red   | Spikes — touching it kills. Always projected.        |
+| bouncy   | green | Trampoline — reflects whatever lands on it. Always projected. |
+
+Platform shapes are the invisible stand-ins for real objects; deadly and
+bouncy shapes are game elements, so they stay visible on the wall.
 
 ## Code map
 

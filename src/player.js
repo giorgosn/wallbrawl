@@ -68,7 +68,14 @@ class Player {
     this.y += this.vy * dt;
 
     const wasAir = !this.onGround;
-    this.onGround = resolveBody(this, ArenaStore.current.shapes);
+    this.onGround = resolveBody(this, ArenaStore.current.shapes, (shape, hit, vn) => {
+      if (shape.k === 'deadly') {
+        this.damage(1000, hit.nx * 260 * s, hit.ny * 260 * s - 80 * s);
+      } else if (shape.k === 'bouncy' && vn < -220 * s) {
+        Sound.jump();
+        G.particles.burst(this.x - hit.nx * this.r, this.y - hit.ny * this.r, '#6dff8a', 6, 140 * s, 0.3);
+      }
+    });
     if (this.onGround) {
       this.jumps = 1;
       this.coyote = 0.09;
