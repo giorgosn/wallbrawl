@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WallBrawl</title>
+<style>
+  * { user-select: none; -webkit-user-select: none; box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
+  #viewport { position: fixed; inset: 0; background: #000; }
+  #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+  #game { display: block; width: 1280px; height: 720px; }
+  .handle {
+    position: fixed; width: 18px; height: 18px; margin: -9px;
+    background: #27e6ff; border-radius: 50%;
+    box-shadow: 0 0 14px #27e6ff; cursor: grab; z-index: 30; display: none;
+    touch-action: none;
+  }
+  #toolbar {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    display: none; flex-wrap: wrap; justify-content: center; align-items: center;
+    gap: 5px; padding: 7px 10px; max-width: 96vw; z-index: 20;
+    background: rgba(10, 18, 26, 0.88); border: 1px solid rgba(60, 220, 255, 0.25);
+    border-radius: 10px; color: #9fb3c8; font-size: 13px;
+  }
+  #toolbar .sep { width: 1px; height: 20px; background: rgba(60, 220, 255, 0.25); margin: 0 3px; }
+  #toolbar button {
+    background: rgba(60, 220, 255, 0.08); color: #cfe9f5;
+    border: 1px solid rgba(60, 220, 255, 0.3); border-radius: 6px;
+    padding: 4px 9px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  #toolbar button:hover { background: rgba(60, 220, 255, 0.2); }
+  #toolbar button.on { background: #27e6ff; color: #04222c; border-color: #27e6ff; font-weight: 600; }
+  #toolbar button.accent { background: #ff5db1; color: #2c0418; border-color: #ff5db1; font-weight: 700; }
+  #toolbar label { display: flex; align-items: center; gap: 4px; }
+  #toolbar input[type=range] { width: 90px; accent-color: #27e6ff; }
+  #toolbar input[type=checkbox] { accent-color: #27e6ff; }
+  #hint {
+    position: fixed; bottom: 8px; left: 0; width: 100%; text-align: center;
+    color: #3d4f5f; font-size: 13px; z-index: 20; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage"><canvas id="game" width="1280" height="720"></canvas></div>
+    <div id="handles"></div>
+  </div>
+
+  <div id="toolbar">
+    <button data-tool="select" title="Select / move / resize (drag white handle)">✥ Select</button>
+    <button data-tool="box" title="Drag a rectangle platform">▭ Box</button>
+    <button data-tool="circle" title="Drag a circle from its center">◯ Circle</button>
+    <button data-tool="wall" title="Drag an angled wall">╱ Wall</button>
+    <button data-tool="spawn1" title="Click to place Player 1 spawn">P1</button>
+    <button data-tool="spawn2" title="Click to place Player 2 spawn">P2</button>
+    <button data-tool="erase" title="Click shapes to delete them">✕ Erase</button>
+    <div class="sep"></div>
+    <label title="Stick figure size">size <input type="range" id="scale" min="0.4" max="2" step="0.05" value="1"><span id="scaleVal">1.00x</span></label>
+    <label title="Show level geometry as a faint ghost during play"><input type="checkbox" id="showGeo" checked> ghost</label>
+    <div class="sep"></div>
+    <button id="btnDemo" title="Load the demo arena">Demo</button>
+    <button id="btnClear" title="Remove all shapes">Clear</button>
+    <button id="btnExport" title="Download arena as JSON">Export</button>
+    <button id="btnImport" title="Load arena from JSON">Import</button>
+    <div class="sep"></div>
+    <button id="btnCalib" title="Corner-pin the projection onto your wall (C)">⛶ Calibrate</button>
+    <button id="btnCalibReset" title="Reset the corner-pin to a centered rectangle">Reset pin</button>
+    <button id="btnFull" title="Fullscreen">⤢ Full</button>
+    <button id="btnPlay" class="accent" title="Start the match (Enter)">▶ Fight</button>
+  </div>
+
+  <div id="hint"></div>
+  <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+
+  <script src="src/util.js"></script>
+  <script src="src/sound.js"></script>
+  <script src="src/input.js"></script>
+  <script src="src/arena.js"></script>
+  <script src="src/physics.js"></script>
+  <script src="src/particles.js"></script>
+  <script src="src/player.js"></script>
+  <script src="src/weapons.js"></script>
+  <script src="src/calibrate.js"></script>
+  <script src="src/editor.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
