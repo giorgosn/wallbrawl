@@ -7,6 +7,8 @@ const Editor = {
   selected: null,
   drag: null,
   history: [],
+  polyDraft: null, // absolute [x,y] points while outlining a polygon
+  cursor: null,
 
   snapshot() {
     this.history.push(JSON.stringify({ shapes: ArenaStore.current.shapes, spawns: ArenaStore.current.spawns }));
@@ -131,7 +133,81 @@ const Editor = {
     window.addEventListener('pointerdown', e => { this.onDown(e); this.updateProps(); });
     window.addEventListener('pointermove', e => this.onMove(e));
     window.addEventListener('pointerup', () => { this.drag = null; });
+    // double-click a selected polygon's edge to insert a corner there
+    window.addEventListener('dblclick', e => this.insertVertex(e));
+    // right-click a selected polygon's corner to remove it
+    window.addEventListener('contextmenu', e => {
+      if (G.state !== 'edit' || Calib.active) return;
+      if (e.target.closest && (e.target.closest('#toolbar') || e.target.closest('#props'))) return;
+      if (this.polyDraft) { e.preventDefault(); this.popDraftPoint(); return; }
+      if (this.removeVertex(e)) e.preventDefault();
+    });
     this.syncUI();
+  },
+
+  closePoly() {
+    const pts = this.polyDraft;
+    this.polyDraft = null;
+    if (!pts || pts.length < 3) return;
+    const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length;
+    const cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+    this.snapshot();
+    const s = { t: 'p', x: cx, y: cy, pts: pts.map(([x, y]) => [x - cx, y - cy]) };
+    ArenaStore.current.shapes.push(s);
+    ArenaStore.save();
+    this.setTool('select');
+    this.selected = s; // ready for corner tweaking
+    this.updateProps();
+  },
+  cancelPoly() { this.polyDraft = null; },
+  popDraftPoint() {
+    this.polyDraft.pop();
+    if (!this.polyDraft.length) this.polyDraft = null;
+  },
+
+  // world-space corners of a polygon shape
+  polyVerts(s) { return s.pts.map(([dx, dy]) => [s.x + dx, s.y + dy]); },
+
+  vertexAt(s, x, y, rad = 11) {
+    for (let i = 0; i < s.pts.length; i++) {
+      if (dist2(x, y, s.x + s.pts[i][0], s.y + s.pts[i][1]) < rad * rad) return i;
+    }
+    return -1;
+  },
+
+  insertVertex(e) {
+    const s = this.selected;
+    if (G.state !== 'edit' || Calib.active || !s || s.t !== 'p') return;
+    if (e.target.closest && (e.target.closest('#toolbar') || e.target.closest('#props'))) return;
+    const p = this.world(e);
+    if (this.vertexAt(s, p.x, p.y) >= 0) return;
+    // find the closest edge and split it there
+    const v = this.polyVerts(s);
+    let best = -1, bestD2 = 14 * 14;
+    for (let i = 0, j = v.length - 1; i < v.length; j = i++) {
+      const ex = v[i][0] - v[j][0], ey = v[i][1] - v[j][1];
+      const t = clamp(((p.x - v[j][0]) * ex + (p.y - v[j][1]) * ey) / (ex * ex + ey * ey || 1), 0, 1);
+      const d2 = dist2(p.x, p.y, v[j][0] + ex * t, v[j][1] + ey * t);
+      if (d2 < bestD2) { bestD2 = d2; best = i; }
+    }
+    if (best < 0) return;
+    this.snapshot();
+    s.pts.splice(best, 0, [p.x - s.x, p.y - s.y]);
+    ArenaStore.save();
+    this.updateProps();
+  },
+
+  removeVertex(e) {
+    const s = this.selected;
+    if (!s || s.t !== 'p' || s.pts.length <= 3) return false;
+    const p = this.world(e);
+    const i = this.vertexAt(s, p.x, p.y);
+    if (i < 0) return false;
+    this.snapshot();
+    s.pts.splice(i, 1);
+    ArenaStore.save();
+    this.updateProps();
+    return true;
   },
 
   deleteSelected() {
@@ -163,7 +239,8 @@ const Editor = {
     const s = this.selected;
     if (G.state !== 'edit' || !s) { panel.style.display = 'none'; return; }
     panel.style.display = 'flex';
-    document.getElementById('propTitle').textContent = s.t === 'c' ? 'Circle' : (s.h <= 12 ? 'Wall' : 'Box');
+    document.getElementById('propTitle').textContent =
+      s.t === 'c' ? 'Circle' : s.t === 'p' ? `Polygon · ${s.pts.length} pts` : (s.h <= 12 ? 'Wall' : 'Box');
     document.querySelectorAll('#props .boxonly').forEach(el => { el.style.display = s.t === 'b' ? 'flex' : 'none'; });
     document.querySelectorAll('#props .circonly').forEach(el => { el.style.display = s.t === 'c' ? 'flex' : 'none'; });
     const set = (id, v) => {
@@ -173,7 +250,7 @@ const Editor = {
     set('pX', s.x);
     set('pY', s.y);
     if (s.t === 'b') { set('pW', s.w); set('pH', s.h); set('pA', (s.a || 0) * 180 / Math.PI); }
-    else set('pR', s.r);
+    else if (s.t === 'c') set('pR', s.r);
     const kindEl = document.getElementById('pKind');
     if (document.activeElement !== kindEl) kindEl.value = s.k || 'solid';
   },
@@ -198,6 +275,8 @@ const Editor = {
   setTool(t) {
     this.tool = t;
     this.selected = null;
+    this.polyDraft = null;
+    if (t === 'poly') G.flashHint('Click corner points around the object · click the first point or Enter closes · Backspace removes last · Esc cancels');
     this.syncUI();
     this.updateProps();
   },
@@ -210,8 +289,20 @@ const Editor = {
     const p = this.world(e);
     const shapes = ArenaStore.current.shapes;
 
+    if (this.tool === 'poly') {
+      if (!this.polyDraft) { this.polyDraft = [[p.x, p.y]]; return; }
+      const [fx, fy] = this.polyDraft[0];
+      if (this.polyDraft.length >= 3 && dist2(p.x, p.y, fx, fy) < 12 * 12) { this.closePoly(); return; }
+      this.polyDraft.push([p.x, p.y]);
+      return;
+    }
+
     if (this.tool === 'select') {
       if (this.selected) {
+        if (this.selected.t === 'p') {
+          const vi = this.vertexAt(this.selected, p.x, p.y);
+          if (vi >= 0) { this.snapshot(); this.drag = { mode: 'vertex', vi }; return; }
+        }
         const h = this.handlePos(this.selected);
         if (h && dist2(p.x, p.y, h.x, h.y) < 14 * 14) { this.snapshot(); this.drag = { mode: 'resize' }; return; }
       }
@@ -260,8 +351,10 @@ const Editor = {
   },
 
   onMove(e) {
-    if (G.state !== 'edit' || !this.drag || Calib.active) return;
-    const p = this.world(e), s = this.selected, d = this.drag;
+    if (G.state !== 'edit' || Calib.active) return;
+    this.cursor = this.world(e); // rubber-band line while outlining a polygon
+    if (!this.drag) return;
+    const p = this.cursor, s = this.selected, d = this.drag;
     if (d.mode === 'spawn') {
       ArenaStore.current.spawns[d.idx] = [clamp(p.x, 10, W - 10), clamp(p.y, 10, H - 10)];
       ArenaStore.save();
@@ -284,6 +377,8 @@ const Editor = {
     } else if (d.mode === 'move') {
       s.x = p.x - d.ox;
       s.y = p.y - d.oy;
+    } else if (d.mode === 'vertex') {
+      s.pts[d.vi] = [p.x - s.x, p.y - s.y];
     } else if (d.mode === 'resize') {
       if (s.t === 'c') {
         s.r = Math.max(6, Math.hypot(p.x - s.x, p.y - s.y));
@@ -301,13 +396,14 @@ const Editor = {
 
   key(e) {
     if (G.state !== 'edit' || Calib.active) return;
+    if (this.polyDraft && (e.code === 'Backspace' || e.code === 'Delete')) { this.popDraftPoint(); return; }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { this.undo(); return; }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
       if (e.preventDefault) e.preventDefault(); // don't bookmark
       this.duplicate();
       return;
     }
-    const tools = { KeyV: 'select', KeyB: 'box', KeyO: 'circle', KeyW: 'wall', KeyX: 'erase', Digit1: 'spawn1', Digit2: 'spawn2' };
+    const tools = { KeyV: 'select', KeyB: 'box', KeyO: 'circle', KeyW: 'wall', KeyP: 'poly', KeyX: 'erase', Digit1: 'spawn1', Digit2: 'spawn2' };
     if (!e.ctrlKey && !e.metaKey && tools[e.code]) { this.setTool(tools[e.code]); return; }
     const s = this.selected;
     if (!s) return;
@@ -331,6 +427,7 @@ const Editor = {
   },
 
   handlePos(s) {
+    if (s.t === 'p') return null; // polygons use per-corner handles instead
     if (s.t === 'c') return { x: s.x + s.r, y: s.y };
     const a = s.a || 0;
     const ca = Math.cos(a), sa = Math.sin(a);
@@ -352,7 +449,26 @@ const Editor = {
     if (this.selected) {
       const h = this.handlePos(this.selected);
       ctx.fillStyle = '#fff';
-      ctx.fillRect(h.x - 5, h.y - 5, 10, 10);
+      if (h) ctx.fillRect(h.x - 5, h.y - 5, 10, 10);
+      if (this.selected.t === 'p') { // one handle per corner
+        for (const [x, y] of this.polyVerts(this.selected)) ctx.fillRect(x - 4, y - 4, 8, 8);
+      }
+    }
+    if (this.polyDraft) {
+      const pts = this.polyDraft;
+      ctx.strokeStyle = '#3cdcff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      if (this.cursor) ctx.lineTo(this.cursor.x, this.cursor.y);
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      for (const [x, y] of pts) ctx.fillRect(x - 3, y - 3, 6, 6);
+      // first point doubles as the close target once the outline can close
+      ctx.strokeStyle = pts.length >= 3 ? '#6dff8a' : 'rgba(255,255,255,0.4)';
+      ctx.beginPath();
+      ctx.arc(pts[0][0], pts[0][1], 9, 0, TAU);
+      ctx.stroke();
     }
     a.spawns.forEach(([x, y], i) => {
       ctx.strokeStyle = ctx.fillStyle = PLAYER_COLORS[i];
@@ -381,6 +497,15 @@ function drawShape(ctx, s, alpha, selected, glow) {
   if (s.t === 'c') {
     ctx.beginPath();
     ctx.arc(s.x, s.y, s.r, 0, TAU);
+    ctx.globalAlpha = alpha * 0.14;
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+    ctx.stroke();
+  } else if (s.t === 'p') {
+    ctx.translate(s.x, s.y);
+    ctx.beginPath();
+    s.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath();
     ctx.globalAlpha = alpha * 0.14;
     ctx.fill();
     ctx.globalAlpha = alpha;

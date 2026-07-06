@@ -46,10 +46,15 @@ const G = {
     if (e.code === 'KeyC' && this.state !== 'title') { this.toggleCalib(); return; }
     if (e.code === 'Escape') {
       if (Calib.active) { this.toggleCalib(); return; }
+      if (Editor.polyDraft) { Editor.cancelPoly(); return; }
       if (this.state === 'play') this.setState('edit');
       return;
     }
-    if (e.code === 'Enter' && this.state === 'edit' && !Calib.active) { this.startMatch(); return; }
+    if (e.code === 'Enter' && this.state === 'edit' && !Calib.active) {
+      if (Editor.polyDraft) { Editor.closePoly(); return; }
+      this.startMatch();
+      return;
+    }
     if (e.code === 'KeyG' && this.state === 'play') {
       ArenaStore.current.showGeo = !ArenaStore.current.showGeo;
       ArenaStore.save();
@@ -59,7 +64,7 @@ const G = {
 
   hintFor(state) {
     return state === 'edit'
-      ? 'Tools V/B/O/W/X · arrows nudge · Ctrl+Z undo · Ctrl+D duplicate · Del remove · Q/E rotate · Enter or ▶ fight · C calibrate'
+      ? 'Tools V/B/O/W/P/X · arrows nudge · Ctrl+Z undo · Ctrl+D duplicate · Del remove · Q/E rotate · Enter or ▶ fight · C calibrate'
       : state === 'play'
         ? 'Esc editor · S/↓ aim down · G geometry ghost · M mute'
         : '';

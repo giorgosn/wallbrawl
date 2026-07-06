@@ -1,8 +1,32 @@
 'use strict';
 // Minimal collision layer: circles (players, crates, bullets-as-points)
-// against the arena's rotated boxes and circles.
+// against the arena's rotated boxes, circles, and polygons.
+
+// Circle vs polygon (may be concave): closest point on the outline decides the
+// push direction; if the center is inside, push out through that closest point.
+function collideCirclePoly(cx, cy, cr, s) {
+  const pts = s.pts, n = pts.length;
+  let inside = false;
+  let bestD2 = Infinity, bx = 0, by = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const x1 = s.x + pts[j][0], y1 = s.y + pts[j][1];
+    const x2 = s.x + pts[i][0], y2 = s.y + pts[i][1];
+    if ((y2 > cy) !== (y1 > cy) && cx < (x1 - x2) * (cy - y2) / (y1 - y2) + x2) inside = !inside;
+    const ex = x1 - x2, ey = y1 - y2;
+    const t = clamp(((cx - x2) * ex + (cy - y2) * ey) / (ex * ex + ey * ey || 1), 0, 1);
+    const px = x2 + ex * t, py = y2 + ey * t;
+    const d2 = (cx - px) * (cx - px) + (cy - py) * (cy - py);
+    if (d2 < bestD2) { bestD2 = d2; bx = px; by = py; }
+  }
+  const d = Math.sqrt(bestD2);
+  if (!inside && d >= cr) return null;
+  if (d === 0) return { nx: 0, ny: -1, depth: cr };
+  const nx = (cx - bx) / d, ny = (cy - by) / d;
+  return inside ? { nx: -nx, ny: -ny, depth: cr + d } : { nx, ny, depth: cr - d };
+}
 
 function collideCircleShape(cx, cy, cr, s) {
+  if (s.t === 'p') return collideCirclePoly(cx, cy, cr, s);
   if (s.t === 'c') {
     const dx = cx - s.x, dy = cy - s.y;
     const d = Math.hypot(dx, dy), rr = cr + s.r;
