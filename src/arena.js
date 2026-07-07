@@ -14,7 +14,12 @@ const ArenaStore = {
       playerScale: 1,
       showGeo: true,
       shapes: [],
-      spawns: [[W * 0.3, H * 0.35], [W * 0.7, H * 0.35]],
+      spawns: [
+        [W * 0.3, H * 0.35],
+        [W * 0.7, H * 0.35],
+        [W * 0.3, H * 0.65],
+        [W * 0.7, H * 0.65],
+      ],
     };
   },
   demo() {
@@ -34,11 +39,11 @@ const ArenaStore = {
     try {
       const raw = localStorage.getItem(this.KEY);
       if (raw) { this.current = JSON.parse(raw); return; }
-    } catch (e) {}
+    } catch (e) { }
     this.current = this.demo();
   },
   save() {
-    try { localStorage.setItem(this.KEY, JSON.stringify(this.current)); } catch (e) {}
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.current)); } catch (e) { }
   },
   export() {
     const blob = new Blob([JSON.stringify(this.current, null, 2)], { type: 'application/json' });

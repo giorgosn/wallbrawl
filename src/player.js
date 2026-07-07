@@ -1,7 +1,7 @@
 'use strict';
 // The stick figure: movement feel, combat, and procedural drawing.
 
-const PLAYER_COLORS = ['#27e6ff', '#ff5db1'];
+const PLAYER_COLORS = ['#27e6ff', '#ff5db1', '#ffd94a', '#6dff8a'];
 
 class Player {
   constructor(idx) {

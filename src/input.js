@@ -5,11 +5,18 @@
 
 const Input = {
   keys: new Set(),
-  prev: [{ jump: false, attack: false }, { jump: false, attack: false }],
-  state: [null, null],
+  prev: [
+    { jump: false, attack: false },
+    { jump: false, attack: false },
+    { jump: false, attack: false },
+    { jump: false, attack: false },
+  ],
+  state: [null, null, null, null],
   KB: [
     { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW', 'Space'], attack: ['KeyF'], down: ['KeyS'] },
     { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], attack: ['KeyL', 'Period'], down: ['ArrowDown'] },
+    { left: ['KeyJ'], right: ['Semicolon'], jump: ['KeyI'], attack: ['KeyU'], down: ['KeyK'] },
+    { left: ['Numpad4'], right: ['Numpad6'], jump: ['Numpad8'], attack: ['Numpad0'], down: ['Numpad5'] },
   ],
   init() {
     window.addEventListener('keydown', e => {
@@ -26,8 +33,8 @@ const Input = {
   down(codes) { return codes.some(c => this.keys.has(c)); },
   poll() {
     let pads = [];
-    try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) {} // sandboxed iframes may block gamepads
-    for (let i = 0; i < 2; i++) {
+    try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { } // sandboxed iframes may block gamepads
+    for (let i = 0; i < 4; i++) {
       const kb = this.KB[i], pad = pads[i];
       let mx = 0, aimx = 0, aimy = 0;
       if (this.down(kb.left)) mx -= 1;
