@@ -61,6 +61,9 @@ const Editor = {
       document.getElementById('scaleVal').textContent = Number(ArenaStore.current.playerScale).toFixed(2) + 'x';
     });
     // per-player head photos
+    // NOTE: still 2-only by design for now — player.js falls back to a drawn
+    // face when no photo exists, so P3/P4 are unaffected. Out of scope for
+    // the 3-4 player issue; extend this to [0,1,2,3] separately if wanted.
     Heads.load();
     HeadEditor.init();
     const headFile = document.getElementById('headFile');
@@ -307,7 +310,7 @@ const Editor = {
         const h = this.handlePos(this.selected);
         if (h && dist2(p.x, p.y, h.x, h.y) < 14 * 14) { this.snapshot(); this.drag = { mode: 'resize' }; return; }
       }
-      for (let i = 0; i < 2; i++) { // spawn markers are draggable too
+      for (let i = 0; i < ArenaStore.current.spawns.length; i++) { // spawn markers are draggable too
         const [sx, sy] = ArenaStore.current.spawns[i];
         if (dist2(p.x, p.y, sx, sy) < 18 * 18) {
           this.snapshot();
@@ -335,10 +338,14 @@ const Editor = {
           return;
         }
       }
-    } else if (this.tool === 'spawn1' || this.tool === 'spawn2') {
-      this.snapshot();
-      ArenaStore.current.spawns[this.tool === 'spawn1' ? 0 : 1] = [p.x, p.y];
-      ArenaStore.save();
+    } else if (this.tool.startsWith('spawn')) {
+      // 'spawn1' -> index 0, 'spawn2' -> index 1, 'spawn3' -> index 2, 'spawn4' -> index 3
+      const idx = parseInt(this.tool.slice(5), 10) - 1;
+      if (idx >= 0 && idx < ArenaStore.current.spawns.length) {
+        this.snapshot();
+        ArenaStore.current.spawns[idx] = [p.x, p.y];
+        ArenaStore.save();
+      }
     } else {
       this.snapshot();
       let s;
@@ -404,7 +411,10 @@ const Editor = {
       this.duplicate();
       return;
     }
-    const tools = { KeyV: 'select', KeyB: 'box', KeyO: 'circle', KeyW: 'wall', KeyP: 'poly', KeyX: 'erase', Digit1: 'spawn1', Digit2: 'spawn2' };
+    const tools = {
+      KeyV: 'select', KeyB: 'box', KeyO: 'circle', KeyW: 'wall', KeyP: 'poly', KeyX: 'erase',
+      Digit1: 'spawn1', Digit2: 'spawn2', Digit3: 'spawn3', Digit4: 'spawn4',
+    };
     if (!e.ctrlKey && !e.metaKey && tools[e.code]) { this.setTool(tools[e.code]); return; }
     const s = this.selected;
     if (!s) return;

@@ -1,13 +1,12 @@
 'use strict';
 // Main game object: state machine (title / edit / play), fixed-step loop,
 // round management, rendering, HUD.
-
 const G = {
   state: 'title',
   players: [],
   particles: null,
   shake: 0,
-  scores: [0, 0],
+  scores: [],
   round: { phase: 'countdown', t: 1, num: 0, banner: '' },
   WIN_SCORE: 5,
   canvas: null,
@@ -19,8 +18,8 @@ const G = {
     this.canvas = document.getElementById('game');
     this.ctx = this.canvas.getContext('2d');
     this.particles = new ParticleSystem();
-    this.players = [new Player(0), new Player(1)];
     ArenaStore.load();
+    this.players = ArenaStore.current.spawns.map((sp, i) => new Player(i));
     Input.init();
     Calib.init();
     Editor.init();
@@ -105,7 +104,9 @@ const G = {
       this.flashHint('Draw at least one platform first — or hit Demo');
       return;
     }
-    this.scores = [0, 0];
+    // player count is driven by however many spawns the arena defines
+    this.players = ArenaStore.current.spawns.map((sp, i) => new Player(i));
+    this.scores = this.players.map(() => 0);
     this.round.num = 0;
     this.startRound();
     this.setState('play');
@@ -119,8 +120,7 @@ const G = {
     this.round.t = 1.1;
     this.round.banner = 'ROUND ' + this.round.num;
     const sp = ArenaStore.current.spawns;
-    this.players[0].reset(sp[0][0], sp[0][1]);
-    this.players[1].reset(sp[1][0], sp[1][1]);
+    this.players.forEach((p, i) => p.reset(sp[i][0], sp[i][1]));
     Sound.round();
   },
 
@@ -153,14 +153,17 @@ const G = {
       return;
     }
     for (const p of this.players) p.update(dt);
-    // soft body collision so fighters can't fully overlap
-    const [a, b] = this.players;
-    if (a.alive && b.alive) {
-      const d = Math.hypot(b.x - a.x, b.y - a.y), rr = (a.r + b.r) * 0.8;
-      if (d > 0 && d < rr) {
-        const push = (rr - d) / 2, nx = (b.x - a.x) / d, ny = (b.y - a.y) / d;
-        a.x -= nx * push; a.y -= ny * push;
-        b.x += nx * push; b.y += ny * push;
+    // soft body collision so fighters can't fully overlap — all-pairs check
+    for (let i = 0; i < this.players.length; i++) {
+      for (let j = i + 1; j < this.players.length; j++) {
+        const a = this.players[i], b = this.players[j];
+        if (!a.alive || !b.alive) continue;
+        const d = Math.hypot(b.x - a.x, b.y - a.y), rr = (a.r + b.r) * 0.8;
+        if (d > 0 && d < rr) {
+          const push = (rr - d) / 2, nx = (b.x - a.x) / d, ny = (b.y - a.y) / d;
+          a.x -= nx * push; a.y -= ny * push;
+          b.x += nx * push; b.y += ny * push;
+        }
       }
     }
     Weapons.update(dt);
@@ -187,7 +190,7 @@ const G = {
     } else if (r.phase === 'match') {
       r.t -= dt;
       if (r.t <= 0) {
-        this.scores = [0, 0];
+        this.scores = this.players.map(() => 0);
         this.round.num = 0;
         this.startRound();
       }
@@ -251,21 +254,24 @@ const G = {
     }
     ctx.fillStyle = '#5d7285';
     ctx.font = '500 17px system-ui,sans-serif';
-    ctx.fillText('P1  A/D · W jump · F attack · S aim down      P2  arrows · L attack      Gamepad  stick · A · X/RT · Start = fight', W / 2, H * 0.78);
+    ctx.fillText('P1  A/D · W jump · F attack · S aim down      P2  arrows · L attack      P3  IJKL · U attack      P4  numpad · 0 attack      Gamepad  stick · A · X/RT · Start = fight', W / 2, H * 0.78);
     ctx.restore();
   },
 
   renderHUD(ctx) {
     ctx.save();
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.players.length; i++) {
       ctx.fillStyle = PLAYER_COLORS[i];
       ctx.shadowColor = PLAYER_COLORS[i];
       ctx.shadowBlur = 8;
+      const side = i % 2 === 0 ? 1 : -1; // even idx = left side, odd = right side
+      const row = Math.floor(i / 2);     // 0 = top pair (P1/P2), 1 = bottom pair (P3/P4)
+      const y = 26 + row * 22;
       for (let k = 0; k < this.WIN_SCORE; k++) {
-        const x = i === 0 ? 28 + k * 22 : W - 28 - k * 22;
+        const x = side === 1 ? 28 + k * 22 : W - 28 - k * 22;
         ctx.globalAlpha = k < this.scores[i] ? 1 : 0.18;
         ctx.beginPath();
-        ctx.arc(x, 26, 7, 0, TAU);
+        ctx.arc(x, y, 7, 0, TAU);
         ctx.fill();
       }
     }
